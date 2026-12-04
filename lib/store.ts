@@ -259,7 +259,7 @@ export const useToasts = create<{ list: Toast[]; push: (text: string, tone?: Toa
   push: (text, tone = "ok") => {
     const id = uid();
     set((s) => ({ list: [...s.list, { id, text, tone }] }));
-    setTimeout(() => set((s) => ({ list: s.list.filter((t) => t.id !== id) })), 2800);
+    setTimeout(() => set((s) => ({ list: s.list.filter((t) => t.id !== id) })), tone === "err" ? 7000 : 2800);
   },
 }));
 export const toast = (text: string, tone?: "ok" | "err") => useToasts.getState().push(text, tone);

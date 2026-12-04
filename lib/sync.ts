@@ -2,6 +2,7 @@
 
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
 import { create } from "zustand";
+import { friendlyError } from "./errors";
 import { COLLECTIONS, useApp } from "./store";
 import type { CollectionKey, DataState } from "./types";
 
@@ -103,7 +104,7 @@ function schedule() {
       useSync.setState({ status: "idle", lastSync: Date.now(), error: undefined });
     } catch (e) {
       rows.forEach((r) => pending.set(r.collection + r.id, r));
-      useSync.setState({ status: "error", error: (e as Error).message });
+      useSync.setState({ status: "error", error: friendlyError(e) });
     }
   }, 900);
 }
@@ -114,7 +115,7 @@ export function startSync() {
   if (!sb || started) return;
   started = true;
 
-  const fail = (e: Error) => useSync.setState({ status: "error", error: e.message });
+  const fail = (e: unknown) => useSync.setState({ status: "error", error: friendlyError(e) });
 
   sb.auth.getSession().then(({ data }) => {
     useSync.setState({ session: data.session, ready: true });

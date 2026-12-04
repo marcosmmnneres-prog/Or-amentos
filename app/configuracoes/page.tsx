@@ -5,6 +5,7 @@ import { Cloud, CloudOff, Download, ImagePlus, LogOut, RefreshCw, Trash2, Upload
 import { COLLECTIONS, defaultCompany, toast, useApp } from "@/lib/store";
 import { cloudEnabled, supabase, syncNow, useSync } from "@/lib/sync";
 import { backupJSON, readBackup } from "@/lib/export";
+import { friendlyError } from "@/lib/errors";
 import { fmtRelative } from "@/lib/format";
 import type { DataState } from "@/lib/types";
 import { Field, NumInput, PageHead } from "@/components/ui";
@@ -175,7 +176,7 @@ function CloudCard() {
         ? await sb.auth.signInWithPassword({ email, password: pass })
         : await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: window.location.origin } });
     setBusy(false);
-    if (error) toast(error.message, "err");
+    if (error) toast(friendlyError(error), "err");
     else if (mode === "criar") toast("Conta criada! Confirme pelo e-mail, se for solicitado.");
   };
 
@@ -191,7 +192,7 @@ function CloudCard() {
           {status === "error" ? <span style={{ color: "var(--bad)" }}>Erro: {error}</span> : lastSync ? `Última sincronização ${fmtRelative(lastSync)}.` : ""}
         </p>
         <div className="row wrap">
-          <button className="btn" onClick={() => syncNow().then(() => toast("Sincronizado")).catch((e) => toast(e.message, "err"))}>
+          <button className="btn" onClick={() => syncNow().then(() => toast("Sincronizado")).catch((e) => toast(friendlyError(e), "err"))}>
             <RefreshCw /> Sincronizar agora
           </button>
           <button className="btn btn-ghost" onClick={() => sb.auth.signOut()}>

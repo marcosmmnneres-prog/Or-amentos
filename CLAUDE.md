@@ -31,5 +31,9 @@ Sistema web de orçamentos e comparativos de preços. Interface, textos e mensag
 - Precisa funcionar no celular (390px, sem rolagem horizontal): no mobile o menu vira barra inferior e a planilha rola lateralmente com a coluna de itens fixa.
 - PDF = `window.print()` com CSS `@media print` (`.no-print` / `.print-only`).
 
+## Banco sempre ativo
+- O Supabase gratuito pausa após ~7 dias sem uso (aconteceu em dez/2026; sintoma: "Failed to fetch" no login e o endereço do projeto some do DNS). `vercel.json` agenda uma chamada diária a `/api/manter-ativo`. Se pausar, restaurar pelo painel do Supabase.
+- Erros de nuvem passam por `lib/errors.ts` (mensagens em português).
+
 ## Pendências conhecidas
 - Anexar fotos às cotações (adiado até a nuvem estar ativa).
