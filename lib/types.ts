@@ -73,6 +73,7 @@ export interface CompareItem {
   qty: number;
   prices: Record<ID, number | null>; // por CompareStore.id
   specs?: ItemSpec[];
+  links?: Record<ID, string>; // página do produto, por CompareStore.id
 }
 
 export type CompareStatus = "aberto" | "decidido" | "comprado";

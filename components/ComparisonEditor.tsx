@@ -7,8 +7,10 @@ import {
   ChevronRight,
   Copy,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   LayoutTemplate,
+  Link2,
   MessageCircle,
   Pencil,
   Plus,
@@ -21,6 +23,7 @@ import { toast, useApp } from "@/lib/store";
 import { analyze, rankOptions } from "@/lib/compare";
 import type { CompareItem, CompareMode, CompareStatus, CompareStore, Comparison } from "@/lib/types";
 import { sortSpecs, specLabels, specText } from "@/lib/specs";
+import { toUrl } from "@/lib/url";
 import { brl, fmtDate, normalize, num, qty, uid } from "@/lib/format";
 import { comparisonCSV, comparisonText, openWhatsApp, shareText } from "@/lib/export";
 import { compareStatusLabel } from "@/lib/quote";
@@ -40,6 +43,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
   const [editStore, setEditStore] = useState<string | null>(null);
   const [addStore, setAddStore] = useState(false);
   const [editItem, setEditItem] = useState<string | null>(null);
+  const [editLink, setEditLink] = useState<{ itemId: string; storeId: string } | null>(null);
 
   const r = useMemo(() => (c ? analyze(c) : null), [c]);
 
@@ -62,6 +66,15 @@ export default function ComparisonEditor({ id }: { id: string }) {
     up((c) => ({ ...c, items: c.items.map((i) => (i.id === itemId ? { ...i, prices: { ...i.prices, [storeId]: v } } : i)) }));
   const setItem = (itemId: string, p: Partial<Comparison["items"][number]>) =>
     up((c) => ({ ...c, items: c.items.map((i) => (i.id === itemId ? { ...i, ...p } : i)) }));
+  const setLink = (itemId: string, storeId: string, url: string | null) =>
+    up((c) => ({
+      ...c,
+      items: c.items.map((i) => {
+        if (i.id !== itemId) return i;
+        const { [storeId]: _, ...rest } = i.links || {};
+        return { ...i, links: url ? { ...rest, [storeId]: url } : rest };
+      }),
+    }));
   const setStore = (storeId: string, p: Partial<CompareStore>) =>
     up((c) => ({ ...c, stores: c.stores.map((s) => (s.id === storeId ? { ...s, ...p } : s)) }));
 
@@ -95,6 +108,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
 
   const storeName = (sid: string) => c.stores.find((s) => s.id === sid)?.name || "";
   const labels = specLabels(c.items);
+  const linkItem = c.items.find((i) => i.id === editLink?.itemId);
   const editing = c.items.find((i) => i.id === editItem);
   const simple = c.mode === "simples";
   const options = simple ? rankOptions(c) : [];
@@ -291,6 +305,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
                               : isTop
                                 ? "mais barato"
                                 : "\u00a0";
+                        const link = simple ? toUrl(it.links?.[s.id]) : null;
                         return (
                           <td key={s.id} className={"price-cell " + cls}>
                             <NumInput
@@ -302,7 +317,27 @@ export default function ComparisonEditor({ id }: { id: string }) {
                               onKeyDown={(e) => onKey(e, row, s.id)}
                               aria-label={`Preço em ${s.name}`}
                             />
-                            <span className="sub">{note}</span>
+                            {simple ? (
+                              <span className="sub linkable">
+                                <span className="price-note">{note}</span>
+                                {/* aparece ao clicar no preço; o preventDefault mantém o campo ativo até o clique terminar */}
+                                <button
+                                  className="price-attach"
+                                  tabIndex={-1}
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => setEditLink({ itemId: it.id, storeId: s.id })}
+                                >
+                                  <Link2 /> {link ? "Editar link" : "Anexar link"}
+                                </button>
+                                {link && (
+                                  <a className="price-link" href={link} target="_blank" rel="noopener noreferrer" title="Abrir link" aria-label={`Abrir link de ${it.name} em ${s.name}`}>
+                                    <ExternalLink />
+                                  </a>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="sub">{note}</span>
+                            )}
                           </td>
                         );
                       })}
@@ -472,7 +507,8 @@ export default function ComparisonEditor({ id }: { id: string }) {
               stores: x.stores.filter((s) => s.id !== sid),
               items: x.items.map((i) => {
                 const { [sid]: _, ...rest } = i.prices;
-                return { ...i, prices: rest };
+                const { [sid]: __, ...links } = i.links || {};
+                return { ...i, prices: rest, links };
               }),
             }));
             setEditStore(null);
@@ -493,6 +529,14 @@ export default function ComparisonEditor({ id }: { id: string }) {
             setEditItem(null);
           }}
           onClose={() => setEditItem(null)}
+        />
+      )}
+      {editLink && linkItem && (
+        <LinkModal
+          value={linkItem.links?.[editLink.storeId] || ""}
+          label={[linkItem.name, storeName(editLink.storeId)].filter(Boolean).join(" · ")}
+          onSave={(url) => setLink(editLink.itemId, editLink.storeId, url)}
+          onClose={() => setEditLink(null)}
         />
       )}
       {addStore && <AddStoreModal c={c} onAdd={(s) => up((x) => ({ ...x, stores: [...x.stores, s] }))} onClose={() => setAddStore(false)} />}
@@ -697,6 +741,45 @@ function ItemModal({
           </button>
         </div>
       </div>
+    </Modal>
+  );
+}
+
+/* ---------- Link do produto em uma loja ---------- */
+function LinkModal({ value, label, onSave, onClose }: { value: string; label: string; onSave: (url: string | null) => void; onClose: () => void }) {
+  const [text, setText] = useState(value);
+  const url = toUrl(text);
+  const save = (u: string | null) => {
+    onSave(u);
+    onClose();
+  };
+  return (
+    <Modal
+      title="Link do produto"
+      onClose={onClose}
+      footer={
+        <>
+          {value && (
+            <button className="btn btn-danger" onClick={() => save(null)} style={{ marginRight: "auto" }}>
+              <Trash2 /> Remover
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>Cancelar</button>
+          <button className="btn btn-primary" onClick={() => save(url)} disabled={!url}>Salvar</button>
+        </>
+      }
+    >
+      <Field label={label} hint={text.trim() && !url ? "Este link não parece válido. Copie o endereço completo da página." : undefined}>
+        <input
+          autoFocus
+          inputMode="url"
+          value={text}
+          placeholder="Cole aqui o link da página"
+          aria-label="Link"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && url && save(url)}
+        />
+      </Field>
     </Modal>
   );
 }

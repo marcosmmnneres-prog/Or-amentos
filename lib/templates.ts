@@ -204,7 +204,9 @@ export function freshComparisonFrom(t: Template["comparison"]): Pick<Comparison,
   const items = src.items.map((it) => {
     const prices: Record<string, number | null> = {};
     Object.entries(it.prices || {}).forEach(([k, v]) => map[k] && (prices[map[k]] = v));
-    return { ...it, id: uid(), prices };
+    const links: Record<string, string> = {};
+    Object.entries(it.links || {}).forEach(([k, v]) => map[k] && (links[map[k]] = v));
+    return { ...it, id: uid(), prices, links };
   });
   return { title: src.title, mode: src.mode, category: src.category, notes: src.notes, stores, items };
 }

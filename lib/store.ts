@@ -198,7 +198,7 @@ export const useApp = create<AppState>()(
               category: c.category,
               notes: c.notes,
               stores: c.stores.map((s) => ({ ...s })),
-              items: c.items.map((i) => ({ ...i, prices: {} })),
+              items: c.items.map((i) => ({ ...i, prices: {}, links: undefined })),
             },
           };
         } else {

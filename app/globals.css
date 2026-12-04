@@ -252,6 +252,15 @@ tfoot .sticky { background: var(--surface-2); }
 .price-cell.worst input { color: var(--bad); }
 .price-cell.cheapest, .price-cell.cheapest:focus-within { background: var(--amber); }
 .price-cell.cheapest input, .price-cell.cheapest .sub { color: #140800; }
+.price-cell .sub.linkable { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.price-link { display: inline-flex; color: var(--orange); padding: 6px 14px 10px 8px; margin: -6px -14px -10px -8px; }
+.price-link:hover { color: var(--amber); }
+.price-link svg { width: 15px; height: 15px; }
+.price-attach { display: none; align-items: center; gap: 4px; padding: 0; font-size: 11px; font-weight: 700; color: var(--orange); }
+.price-attach svg { width: 12px; height: 12px; }
+.price-cell input:focus + .sub .price-attach { display: inline-flex; }
+.price-cell input:focus + .sub .price-note { display: none; }
+.price-cell.cheapest .price-link, .price-cell.cheapest .price-attach { color: #140800; }
 .sheet tfoot td { background: var(--surface-2); padding: 11px 14px; font-weight: 700; text-align: right; }
 .sheet tfoot td.lbl { text-align: left; color: var(--muted); font-size: 13px; }
 .sheet tfoot td.txt { font-size: 12px; color: var(--muted); font-weight: 600; white-space: normal; }
