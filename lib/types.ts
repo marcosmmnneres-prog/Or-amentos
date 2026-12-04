@@ -60,12 +60,19 @@ export interface CompareStore {
   notes?: string;
 }
 
+/** Ex.: { label: "Freezer", value: "80 L" }. Um dos dois pode ficar vazio. */
+export interface ItemSpec {
+  label: string;
+  value: string;
+}
+
 export interface CompareItem {
   id: ID;
   name: string;
   unit: string;
   qty: number;
   prices: Record<ID, number | null>; // por CompareStore.id
+  specs?: ItemSpec[];
 }
 
 export type CompareStatus = "aberto" | "decidido" | "comprado";

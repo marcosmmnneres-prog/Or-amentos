@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type KeyboardEvent } from "react";
 import {
   ChevronRight,
   Copy,
@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { toast, useApp } from "@/lib/store";
 import { analyze } from "@/lib/compare";
-import type { CompareStatus, CompareStore, Comparison } from "@/lib/types";
+import type { CompareItem, CompareStatus, CompareStore, Comparison } from "@/lib/types";
+import { sortSpecs, specLabels, specText } from "@/lib/specs";
 import { brl, fmtDate, normalize, num, qty, uid } from "@/lib/format";
 import { comparisonCSV, comparisonText, openWhatsApp, shareText } from "@/lib/export";
 import { compareStatusLabel } from "@/lib/quote";
@@ -37,6 +38,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
   const allComparisons = useApp((s) => s.comparisons);
   const [editStore, setEditStore] = useState<string | null>(null);
   const [addStore, setAddStore] = useState(false);
+  const [editItem, setEditItem] = useState<string | null>(null);
 
   const r = useMemo(() => (c ? analyze(c) : null), [c]);
 
@@ -75,7 +77,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
   };
 
   /* navegação por teclado estilo planilha */
-  const onKey = (e: React.KeyboardEvent<HTMLInputElement>, row: number, col: string) => {
+  const onKey = (e: KeyboardEvent<HTMLElement>, row: number, col: string) => {
     if (e.key !== "Enter" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const nextRow = e.key === "ArrowUp" ? row - 1 : row + 1;
@@ -87,10 +89,12 @@ export default function ComparisonEditor({ id }: { id: string }) {
       }
       return;
     }
-    document.querySelector<HTMLInputElement>(`[data-nav="${nextRow}:${col}"]`)?.focus();
+    document.querySelector<HTMLElement>(`[data-nav="${nextRow}:${col}"]`)?.focus();
   };
 
   const storeName = (sid: string) => c.stores.find((s) => s.id === sid)?.name || "";
+  const labels = specLabels(c.items);
+  const editing = c.items.find((i) => i.id === editItem);
   const best = r.best;
   const bestIsCombo = r.bestOption === "combinacao" && r.combo;
   const maxTotal = Math.max(1, ...r.ranking.map((x) => x.total));
@@ -218,25 +222,15 @@ export default function ComparisonEditor({ id }: { id: string }) {
                     <tr key={it.id}>
                       <td className="sticky item-cell edit">
                         <div className="cell-row">
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <input
-                              className="cell-in name"
-                              value={it.name}
-                              placeholder="Nome do item"
-                              list="item-names"
-                              data-item-name={it.id}
-                              data-nav={`${row}:name`}
-                              onKeyDown={(e) => onKey(e, row, "name")}
-                              onChange={(e) => onPickName(it.id, e.target.value)}
-                            />
-                            <input
-                              className="cell-in unit"
-                              value={it.unit}
-                              placeholder="unidade"
-                              onChange={(e) => setItem(it.id, { unit: e.target.value })}
-                              aria-label="Unidade"
-                            />
-                          </div>
+                          <ItemCell
+                            item={it}
+                            labels={labels}
+                            row={row}
+                            onKey={onKey}
+                            onName={(name) => onPickName(it.id, name)}
+                            onUnit={(unit) => setItem(it.id, { unit })}
+                            onOpen={() => setEditItem(it.id)}
+                          />
                           <button className="icon-btn danger" onClick={() => removeItem(it.id)} aria-label="Remover item">
                             <X />
                           </button>
@@ -441,8 +435,169 @@ export default function ComparisonEditor({ id }: { id: string }) {
           onClose={() => setEditStore(null)}
         />
       )}
+      {editing && (
+        <ItemModal
+          key={editing.id}
+          item={editing}
+          others={c.items.filter((i) => i.id !== editing.id)}
+          labels={labels}
+          onSave={(p) => setItem(editing.id, p)}
+          onDelete={() => {
+            if (!confirmDelete(`o item "${editing.name}"`)) return;
+            removeItem(editing.id);
+            setEditItem(null);
+          }}
+          onClose={() => setEditItem(null)}
+        />
+      )}
       {addStore && <AddStoreModal c={c} onAdd={(s) => up((x) => ({ ...x, stores: [...x.stores, s] }))} onClose={() => setAddStore(false)} />}
     </>
+  );
+}
+
+/* ---------- Item na planilha: digitação rápida quando novo; depois, clicar abre a janela ---------- */
+function ItemCell({
+  item,
+  labels,
+  row,
+  onKey,
+  onName,
+  onUnit,
+  onOpen,
+}: {
+  item: CompareItem;
+  labels: string[];
+  row: number;
+  onKey: (e: KeyboardEvent<HTMLElement>, row: number, col: string) => void;
+  onName: (v: string) => void;
+  onUnit: (v: string) => void;
+  onOpen: () => void;
+}) {
+  const [typing, setTyping] = useState(false);
+
+  if (typing || !item.name)
+    return (
+      <div
+        style={{ flex: 1, minWidth: 0 }}
+        onFocus={() => setTyping(true)}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setTyping(false)}
+      >
+        <input
+          className="cell-in name"
+          value={item.name}
+          placeholder="Nome do item"
+          list="item-names"
+          data-item-name={item.id}
+          data-nav={`${row}:name`}
+          onKeyDown={(e) => onKey(e, row, "name")}
+          onChange={(e) => onName(e.target.value)}
+        />
+        <input className="cell-in unit" value={item.unit} placeholder="unidade" onChange={(e) => onUnit(e.target.value)} aria-label="Unidade" />
+      </div>
+    );
+
+  return (
+    <button
+      className="item-open"
+      title="Abrir item e especificações"
+      data-nav={`${row}:name`}
+      onClick={onOpen}
+      onKeyDown={(e) => e.key !== "Enter" && onKey(e, row, "name")}
+    >
+      <span className="n">{item.name}</span>
+      {sortSpecs(item.specs || [], labels).map((s, i) => (
+        <span key={i} className="u">{specText(s)}</span>
+      ))}
+      <span className="u">{item.unit}</span>
+    </button>
+  );
+}
+
+/* ---------- Janela do item (especificações) ---------- */
+function ItemModal({
+  item,
+  others,
+  labels,
+  onSave,
+  onDelete,
+  onClose,
+}: {
+  item: CompareItem;
+  others: CompareItem[];
+  labels: string[];
+  onSave: (p: Partial<CompareItem>) => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(item.name);
+  const [unit, setUnit] = useState(item.unit);
+  const [specs, setSpecs] = useState(() => {
+    const own = item.specs || [];
+    const missing = labels.filter((l) => !own.some((s) => normalize(s.label) === normalize(l)));
+    const rows = sortSpecs([...own, ...missing.map((label) => ({ label, value: "" }))], labels);
+    return rows.length ? rows : [{ label: "", value: "" }];
+  });
+  const setSpec = (i: number, p: Partial<(typeof specs)[number]>) => setSpecs(specs.map((s, k) => (k === i ? { ...s, ...p } : s)));
+
+  const save = () => {
+    // nome sugerido por outro item e deixado sem valor não é gravado
+    const suggested = new Set(specLabels(others).map(normalize));
+    onSave({
+      name: name.trim(),
+      unit: unit.trim(),
+      specs: specs
+        .map((s) => ({ label: s.label.trim(), value: s.value.trim() }))
+        .filter((s) => s.value || (s.label && !suggested.has(normalize(s.label)))),
+    });
+    onClose();
+  };
+
+  return (
+    <Modal
+      title="Detalhes do item"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn-danger" onClick={onDelete} style={{ marginRight: "auto" }}>
+            <Trash2 /> Remover
+          </button>
+          <button className="btn" onClick={onClose}>Cancelar</button>
+          <button className="btn btn-primary" onClick={save} disabled={!name.trim()}>Salvar</button>
+        </>
+      }
+    >
+      <div className="item-fields">
+        <Field label="Nome do item">
+          <input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Unidade">
+          <input value={unit} onChange={(e) => setUnit(e.target.value)} />
+        </Field>
+      </div>
+      <div className="field" style={{ marginBottom: 0 }}>
+        <label>Especificações</label>
+        {specs.map((s, i) => (
+          <div key={i} className="spec-row">
+            <input value={s.label} placeholder="Ex.: Freezer" aria-label="Nome da especificação" onChange={(e) => setSpec(i, { label: e.target.value })} />
+            <input
+              value={s.value}
+              placeholder="Ex.: 80 L"
+              aria-label="Valor da especificação"
+              onChange={(e) => setSpec(i, { value: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && name.trim() && save()}
+            />
+            <button className="icon-btn danger" onClick={() => setSpecs(specs.filter((_, k) => k !== i))} aria-label="Remover especificação">
+              <X />
+            </button>
+          </div>
+        ))}
+        <div>
+          <button className="btn btn-sm btn-dashed" onClick={() => setSpecs([...specs, { label: "", value: "" }])}>
+            <Plus /> Adicionar especificação
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -571,6 +726,7 @@ function AddStoreModal({ c, onAdd, onClose }: { c: Comparison; onAdd: (s: Compar
 function PrintComparison({ c }: { c: Comparison }) {
   const company = useApp((s) => s.company);
   const r = analyze(c);
+  const labels = specLabels(c.items);
   const storeName = (sid: string) => c.stores.find((s) => s.id === sid)?.name || "";
   const bestIsCombo = r.bestOption === "combinacao" && r.combo;
   return (
@@ -605,7 +761,13 @@ function PrintComparison({ c }: { c: Comparison }) {
               const st = r.itemStats[it.id];
               return (
                 <tr key={it.id}>
-                  <td>{it.name}<div className="kind">{it.unit}</div></td>
+                  <td>
+                    {it.name}
+                    {sortSpecs(it.specs || [], labels).map((s, i) => (
+                      <div key={i} className="spec">{specText(s)}</div>
+                    ))}
+                    <div className="kind">{it.unit}</div>
+                  </td>
                   <td className="r">{qty(it.qty)}</td>
                   {c.stores.map((s) => {
                     const p = it.prices[s.id];

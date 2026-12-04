@@ -1,6 +1,7 @@
 import type { Comparison, Company, DataState, Quote } from "./types";
 import { analyze } from "./compare";
 import { quoteTotals } from "./quote";
+import { sortSpecs, specLabels, specText } from "./specs";
 import { brl, fmtDate, num, onlyDigits, qty, quoteCode, todayISO } from "./format";
 
 const csvCell = (v: unknown) => {
@@ -27,17 +28,18 @@ const slug = (s: string) =>
 /* ---------- Comparativo ---------- */
 export function comparisonCSV(c: Comparison) {
   const r = analyze(c);
-  const head = ["Item", "Unidade", "Qtd", ...c.stores.map((s) => s.name), "Menor preço"];
+  const labels = specLabels(c.items);
+  const head = ["Item", "Especificações", "Unidade", "Qtd", ...c.stores.map((s) => s.name), "Menor preço"];
   const rows: unknown[][] = [head];
   for (const it of c.items) {
-    rows.push([it.name, it.unit, qty(it.qty), ...c.stores.map((s) => num(it.prices[s.id] ?? null)), num(r.itemStats[it.id]?.min)]);
+    rows.push([it.name, sortSpecs(it.specs || [], labels).map(specText).join(" | "), it.unit, qty(it.qty), ...c.stores.map((s) => num(it.prices[s.id] ?? null)), num(r.itemStats[it.id]?.min)]);
   }
   rows.push([]);
-  rows.push(["Subtotal", "", "", ...c.stores.map((s) => num(r.byStore[s.id].subtotal))]);
-  rows.push(["Frete", "", "", ...c.stores.map((s) => num(s.frete))]);
-  rows.push(["Total", "", "", ...c.stores.map((s) => num(r.byStore[s.id].total))]);
-  rows.push(["Prazo", "", "", ...c.stores.map((s) => s.prazo || "")]);
-  rows.push(["Pagamento", "", "", ...c.stores.map((s) => s.pagamento || "")]);
+  rows.push(["Subtotal", "", "", "", ...c.stores.map((s) => num(r.byStore[s.id].subtotal))]);
+  rows.push(["Frete", "", "", "", ...c.stores.map((s) => num(s.frete))]);
+  rows.push(["Total", "", "", "", ...c.stores.map((s) => num(r.byStore[s.id].total))]);
+  rows.push(["Prazo", "", "", "", ...c.stores.map((s) => s.prazo || "")]);
+  rows.push(["Pagamento", "", "", "", ...c.stores.map((s) => s.pagamento || "")]);
   download(`comparativo-${slug(c.title)}.csv`, toCSV(rows), "text/csv;charset=utf-8");
 }
 

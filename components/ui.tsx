@@ -128,7 +128,10 @@ export function NumInput({
       value={text}
       onFocus={(e) => {
         setFocused(true);
-        requestAnimationFrame(() => e.target.select());
+        // só seleciona se nada foi digitado ainda; senão apagaria o primeiro número
+        const el = e.target;
+        const before = el.value;
+        requestAnimationFrame(() => el.value === before && el.select());
         rest.onFocus?.(e);
       }}
       onBlur={(e) => {
