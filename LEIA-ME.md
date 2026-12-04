@@ -11,7 +11,7 @@ Sistema web para criar orçamentos e comparar preços entre lojas, item a item. 
   - Para navegar como no Excel, use Enter ou as setas ↑ ↓.
 - **Orçamentos simples:**
   - Cliente, itens (produto ou serviço), desconto em % ou em R$, impostos, frete ou deslocamento, validade e situação (rascunho, enviado, aprovado, recusado).
-  - Prévia ao vivo do documento com a sua marca.
+  - PDF com a sua marca.
 - **PDF:** use o botão "Gerar PDF" / "Exportar PDF". Na janela que abrir, escolha **Salvar como PDF**.
 - **Exportar e compartilhar:**
   - Planilha CSV, que abre no Excel.

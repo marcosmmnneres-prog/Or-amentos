@@ -281,8 +281,8 @@ tfoot .sticky { background: var(--surface-2); }
 .bar.best .top-l span:first-child { color: var(--amber); }
 
 /* ---------- Orçamento simples ---------- */
-.simple-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.preview-col { position: sticky; top: 20px; }
+.simple-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cond .row-3 { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .qitems { width: 100%; border-collapse: collapse; font-size: 14px; }
 .qitems th { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; text-align: left; padding: 8px 6px; font-weight: 700; }
 .qitems td { padding: 4px 3px; vertical-align: middle; border-top: 1px solid var(--line); }
@@ -381,9 +381,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
 .view { animation: fade 0.25s ease; }
 
 /* ---------- Responsivo ---------- */
-@media (max-width: 1280px) {
+@media (max-width: 1440px) {
   .simple-layout { grid-template-columns: minmax(0, 1fr); }
-  .preview-col { position: static; }
 }
 @media (max-width: 1100px) {
   .cmp-layout { grid-template-columns: minmax(0, 1fr); }
@@ -439,21 +438,9 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
   .shell { display: block; }
   .main { padding: 0 !important; }
   .print-only { display: block !important; }
-  .simple-layout { display: block; }
-  .preview-col { position: static; }
   .doc { box-shadow: none; border-radius: 0; padding: 0; background: #fff; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none !important; transition: none !important; }
   .doc tr { break-inside: avoid; }
-}
-
-/* Abas Editar / Prévia (telas menores) */
-.mobile-tabs { display: none; }
-@media (max-width: 1280px) {
-  .mobile-tabs { display: inline-flex; }
-  .tab-hidden, .tab-hidden-m { display: none !important; }
-}
-@media print {
-  .tab-hidden-m { display: block !important; }
 }
 
 /* Aviso de conta desconectada */

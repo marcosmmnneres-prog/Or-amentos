@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   ChevronRight,
   Copy,
@@ -37,7 +37,6 @@ export default function QuoteEditor({ id }: { id: string }) {
   const remove = useApp((s) => s.remove);
   const duplicate = useApp((s) => s.duplicateQuote);
   const saveAsTemplate = useApp((s) => s.saveAsTemplate);
-  const [tab, setTab] = useState<"editar" | "previa">("editar");
 
   const suggestions = useMemo(() => {
     const m = new Map<string, string>();
@@ -158,13 +157,8 @@ export default function QuoteEditor({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="seg no-print mobile-tabs" style={{ marginBottom: 14 }}>
-        <button className={tab === "editar" ? "active" : ""} onClick={() => setTab("editar")}>Editar</button>
-        <button className={tab === "previa" ? "active" : ""} onClick={() => setTab("previa")}>Prévia do PDF</button>
-      </div>
-
-      <div className="simple-layout">
-        <div className={"stack no-print " + (tab === "previa" ? "tab-hidden" : "")}>
+      <div className="simple-layout no-print">
+        <div className="stack">
           {/* Cliente */}
           <div className="card pad">
             <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
@@ -278,8 +272,11 @@ export default function QuoteEditor({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* Condições */}
-          <div className="card pad">
+        </div>
+
+        {/* Condições */}
+        <div className="stack">
+          <div className="card pad cond">
             <h2 style={{ marginBottom: 14 }}>Condições e valores</h2>
             <div className="row-3">
               <Field label="Emissão">
@@ -326,11 +323,11 @@ export default function QuoteEditor({ id }: { id: string }) {
             </div>
           </div>
         </div>
+      </div>
 
-        <div className={"preview-col " + (tab === "editar" ? "tab-hidden-m" : "")}>
-          <div className="lbl-sm no-print" style={{ marginBottom: 8 }}>Prévia do PDF</div>
-          <QuoteDoc q={q} company={company} />
-        </div>
+      {/* Documento do PDF: só aparece na impressão */}
+      <div className="print-only">
+        <QuoteDoc q={q} company={company} />
       </div>
     </>
   );

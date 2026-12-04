@@ -55,7 +55,7 @@ export default function QuotesPage() {
           <Empty
             icon={<FileText />}
             title={list.length ? "Nada encontrado" : "Nenhum orçamento ainda"}
-            text={list.length ? "Tente outra busca ou filtro." : "Monte o orçamento, veja a prévia com a sua marca e gere o PDF para enviar ao cliente."}
+            text={list.length ? "Tente outra busca ou filtro." : "Monte o orçamento e gere o PDF com a sua marca para enviar ao cliente."}
           >
             {!list.length && (
               <button className="btn btn-primary" onClick={() => setDlg(true)}>
