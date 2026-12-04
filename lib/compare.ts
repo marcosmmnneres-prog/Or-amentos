@@ -136,3 +136,50 @@ export function bestCombination(c: Comparison): ComboPlan | null {
   }
   return evalSubset((1 << stores.length) - 1);
 }
+
+/* ---------- Comparativo simples: escolher UMA opção ---------- */
+export interface Option {
+  itemId: ID;
+  storeId: ID;
+  price: number;
+  frete: number;
+  total: number; // preço + frete da loja
+}
+
+export interface OptionRow {
+  best: Option; // loja mais barata para este item
+  max: number; // total mais caro deste item
+  count: number; // quantas lojas cotaram
+}
+
+/** Uma linha por item com preço, do mais barato ao mais caro. */
+export function rankOptions(c: Comparison): OptionRow[] {
+  const rows: OptionRow[] = [];
+  for (const it of c.items) {
+    const opts: Option[] = [];
+    for (const s of c.stores) {
+      const price = it.prices[s.id];
+      if (has(price)) opts.push({ itemId: it.id, storeId: s.id, price, frete: s.frete || 0, total: price + (s.frete || 0) });
+    }
+    if (!opts.length) continue;
+    opts.sort((a, b) => a.total - b.total);
+    rows.push({ best: opts[0], max: opts[opts.length - 1].total, count: opts.length });
+  }
+  return rows.sort((a, b) => a.best.total - b.best.total);
+}
+
+/** Resultado resumido, para o painel e a lista de comparativos. */
+export function headline(c: Comparison): { value: number | null; where: string; savings: number } {
+  const store = (id: ID) => c.stores.find((s) => s.id === id)?.name || "";
+  if (c.mode === "simples") {
+    const top = rankOptions(c)[0];
+    if (!top) return { value: null, where: "sem preços", savings: 0 };
+    const item = c.items.find((i) => i.id === top.best.itemId)?.name || "";
+    // economia só entre lojas para o MESMO item: itens diferentes não são equivalentes
+    return { value: top.best.total, where: `${item} · ${store(top.best.storeId)}`, savings: top.max - top.best.total };
+  }
+  const r = analyze(c);
+  if (!r.best) return { value: null, where: "sem preços", savings: 0 };
+  if (r.bestOption === "combinacao" && r.combo) return { value: r.combo.total, where: `${r.combo.stores.length} lojas`, savings: r.savings };
+  return { value: r.best.total, where: store(r.best.storeId), savings: r.savings };
+}

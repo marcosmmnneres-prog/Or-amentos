@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChartColumn, Plus, Search } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { analyze } from "@/lib/compare";
+import { headline } from "@/lib/compare";
 import { brl, fmtRelative, normalize } from "@/lib/format";
 import type { CompareStatus } from "@/lib/types";
 import { compareStatusLabel } from "@/lib/quote";
@@ -24,7 +24,7 @@ export default function ComparisonsPage() {
       .filter((c) => status === "todos" || c.status === status)
       .filter((c) => !nq || normalize(`${c.title} ${c.category} ${c.stores.map((s) => s.name).join(" ")} ${c.items.map((i) => i.name).join(" ")}`).includes(nq))
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map((c) => ({ c, r: analyze(c) }));
+      .map((c) => ({ c, r: headline(c) }));
   }, [list, q, status]);
 
   return (
@@ -64,22 +64,20 @@ export default function ComparisonsPage() {
           </Empty>
         ) : (
           rows.map(({ c, r }, i) => {
-            const isCombo = r.bestOption === "combinacao" && r.combo;
-            const bestName = r.best ? c.stores.find((s) => s.id === r.best!.storeId)?.name : null;
             return (
               <Link key={c.id} href={`/comparativos/${c.id}`} className="list-row" style={i === 0 ? { borderTop: 0 } : undefined}>
                 <div className="ico"><ChartColumn /></div>
                 <div className="ellipsis">
                   <div className="t ellipsis">{c.title}</div>
                   <div className="s ellipsis">
-                    {c.category ? c.category + " · " : ""}
+                    {c.mode === "simples" ? "Simples" : "Composto"} · {c.category ? c.category + " · " : ""}
                     {c.stores.length} lojas · {c.items.length} itens · {fmtRelative(c.updatedAt)}
                   </div>
                 </div>
                 <div className="r">
-                  <div className="num">{r.best ? brl(isCombo ? r.combo!.total : r.best.total) : "—"}</div>
+                  <div className="num">{brl(r.value)}</div>
                   <div className="s small dim" style={{ marginTop: 2 }}>
-                    {r.best ? (isCombo ? `${r.combo!.stores.length} lojas` : bestName) : "sem preços"}
+                    {r.where}
                     {r.savings > 0 ? <span className="amber"> · −{brl(r.savings)}</span> : null}
                   </div>
                   <CompareChip s={c.status} />

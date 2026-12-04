@@ -77,8 +77,12 @@ export interface CompareItem {
 
 export type CompareStatus = "aberto" | "decidido" | "comprado";
 
+/** simples = escolher uma opção entre várias; composto = lista de compras, soma tudo (padrão). */
+export type CompareMode = "simples" | "composto";
+
 export interface Comparison extends Base {
   title: string;
+  mode?: CompareMode;
   category?: string;
   status: CompareStatus;
   stores: CompareStore[];
@@ -130,7 +134,7 @@ export interface Template extends Base {
   kind: "comparativo" | "orcamento";
   description?: string;
   builtIn?: boolean;
-  comparison?: Pick<Comparison, "title" | "category" | "items" | "stores" | "notes">;
+  comparison?: Pick<Comparison, "title" | "mode" | "category" | "items" | "stores" | "notes">;
   quote?: Pick<Quote, "title" | "items" | "notes" | "payment" | "extraLabel">;
 }
 

@@ -193,7 +193,7 @@ export const builtInTemplates: Template[] = [
 ];
 
 /** Gera cópias com IDs novos (para não compartilhar IDs entre documentos). */
-export function freshComparisonFrom(t: Template["comparison"]): Pick<Comparison, "title" | "category" | "items" | "stores" | "notes"> {
+export function freshComparisonFrom(t: Template["comparison"]): Pick<Comparison, "title" | "mode" | "category" | "items" | "stores" | "notes"> {
   const src = t!;
   const map: Record<string, string> = {};
   const stores = src.stores.map((s) => {
@@ -206,7 +206,7 @@ export function freshComparisonFrom(t: Template["comparison"]): Pick<Comparison,
     Object.entries(it.prices || {}).forEach(([k, v]) => map[k] && (prices[map[k]] = v));
     return { ...it, id: uid(), prices };
   });
-  return { title: src.title, category: src.category, notes: src.notes, stores, items };
+  return { title: src.title, mode: src.mode, category: src.category, notes: src.notes, stores, items };
 }
 
 export function freshQuoteItems(items: QuoteItem[]): QuoteItem[] {

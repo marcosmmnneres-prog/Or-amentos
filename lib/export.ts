@@ -1,5 +1,5 @@
 import type { Comparison, Company, DataState, Quote } from "./types";
-import { analyze } from "./compare";
+import { analyze, rankOptions } from "./compare";
 import { quoteTotals } from "./quote";
 import { sortSpecs, specLabels, specText } from "./specs";
 import { brl, fmtDate, num, onlyDigits, qty, quoteCode, todayISO } from "./format";
@@ -35,17 +35,28 @@ export function comparisonCSV(c: Comparison) {
     rows.push([it.name, sortSpecs(it.specs || [], labels).map(specText).join(" | "), it.unit, qty(it.qty), ...c.stores.map((s) => num(it.prices[s.id] ?? null)), num(r.itemStats[it.id]?.min)]);
   }
   rows.push([]);
-  rows.push(["Subtotal", "", "", "", ...c.stores.map((s) => num(r.byStore[s.id].subtotal))]);
+  const simple = c.mode === "simples";
+  if (!simple) rows.push(["Subtotal", "", "", "", ...c.stores.map((s) => num(r.byStore[s.id].subtotal))]);
   rows.push(["Frete", "", "", "", ...c.stores.map((s) => num(s.frete))]);
-  rows.push(["Total", "", "", "", ...c.stores.map((s) => num(r.byStore[s.id].total))]);
+  if (!simple) rows.push(["Total", "", "", "", ...c.stores.map((s) => num(r.byStore[s.id].total))]);
   rows.push(["Prazo", "", "", "", ...c.stores.map((s) => s.prazo || "")]);
   rows.push(["Pagamento", "", "", "", ...c.stores.map((s) => s.pagamento || "")]);
   download(`comparativo-${slug(c.title)}.csv`, toCSV(rows), "text/csv;charset=utf-8");
 }
 
 export function comparisonText(c: Comparison) {
-  const r = analyze(c);
   const name = (id: string) => c.stores.find((s) => s.id === id)?.name || "";
+  if (c.mode === "simples") {
+    const labels = specLabels(c.items);
+    const out = [`*${c.title}*`, ""];
+    rankOptions(c).forEach(({ best }, i) => {
+      const it = c.items.find((x) => x.id === best.itemId)!;
+      const specs = sortSpecs(it.specs || [], labels).map(specText).join(" · ");
+      out.push(`${i === 0 ? "🏆" : "•"} ${it.name}: ${brl(best.total)} (${name(best.storeId)})${specs ? `\n   ${specs}` : ""}`);
+    });
+    return out.join("\n");
+  }
+  const r = analyze(c);
   const lines = [`*${c.title}*`, `Comparativo de ${c.stores.length} lojas · ${c.items.length} itens`, ""];
   r.ranking.forEach((x, i) =>
     lines.push(`${i === 0 ? "🏆" : "•"} ${name(x.storeId)}: ${brl(x.total)}${x.missing ? ` (faltam ${x.missing} itens)` : ""}`)

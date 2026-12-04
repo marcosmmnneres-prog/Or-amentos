@@ -35,8 +35,8 @@ interface Actions {
   patch: <K extends CollectionKey>(key: K, id: string, patch: Partial<Rec<K>> | ((r: Rec<K>) => Rec<K>)) => void;
   remove: (key: CollectionKey, id: string) => void;
 
-  newComparison: (t?: Template) => string;
-  newQuote: (t?: Template) => string;
+  newComparison: (t?: Template, init?: Pick<Comparison, "title" | "mode">) => string;
+  newQuote: (t?: Template, title?: string) => string;
   duplicateComparison: (id: string) => string | null;
   duplicateQuote: (id: string) => string | null;
   saveAsTemplate: (kind: "comparativo" | "orcamento", id: string, name: string) => void;
@@ -90,7 +90,7 @@ export const useApp = create<AppState>()(
       remove: (key, id) =>
         set((s) => ({ [key]: (s[key] as { id: string }[]).filter((x) => x.id !== id) }) as Partial<DataState>),
 
-      newComparison: (t) => {
+      newComparison: (t, init) => {
         const now = Date.now();
         const base = t?.comparison
           ? freshComparisonFrom(t.comparison)
@@ -105,18 +105,18 @@ export const useApp = create<AppState>()(
               ],
               items: [{ id: uid(), name: "", unit: "un", qty: 1, prices: {} }],
             };
-        const c: Comparison = { id: uid(), status: "aberto", createdAt: now, updatedAt: now, ...base };
+        const c: Comparison = { id: uid(), status: "aberto", createdAt: now, updatedAt: now, ...base, ...init };
         set((s) => ({ comparisons: [c, ...s.comparisons] }));
         return c.id;
       },
 
-      newQuote: (t) => {
+      newQuote: (t, title) => {
         const now = Date.now();
         const { company } = get();
         const q: Quote = {
           id: uid(),
           number: company.nextQuoteNumber || 1,
-          title: t?.quote?.title || "Novo orçamento",
+          title: title || t?.quote?.title || "Novo orçamento",
           client: { name: "" },
           items: t?.quote ? freshQuoteItems(t.quote.items) : [{ id: uid(), desc: "", kind: "servico", qty: 1, unit: "un", price: 0 }],
           discountType: "pct",
@@ -194,6 +194,7 @@ export const useApp = create<AppState>()(
             updatedAt: now,
             comparison: {
               title: c.title,
+              mode: c.mode,
               category: c.category,
               notes: c.notes,
               stores: c.stores.map((s) => ({ ...s })),

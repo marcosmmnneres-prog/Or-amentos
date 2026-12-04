@@ -18,14 +18,15 @@ import {
   X,
 } from "lucide-react";
 import { toast, useApp } from "@/lib/store";
-import { analyze } from "@/lib/compare";
-import type { CompareItem, CompareStatus, CompareStore, Comparison } from "@/lib/types";
+import { analyze, rankOptions } from "@/lib/compare";
+import type { CompareItem, CompareMode, CompareStatus, CompareStore, Comparison } from "@/lib/types";
 import { sortSpecs, specLabels, specText } from "@/lib/specs";
 import { brl, fmtDate, normalize, num, qty, uid } from "@/lib/format";
 import { comparisonCSV, comparisonText, openWhatsApp, shareText } from "@/lib/export";
 import { compareStatusLabel } from "@/lib/quote";
 import { DropMenu, Empty, Field, Modal, NumInput, confirmDelete } from "./ui";
 import { LogoMark } from "./AppShell";
+import { modeInfo } from "./NewDialog";
 
 export default function ComparisonEditor({ id }: { id: string }) {
   const router = useRouter();
@@ -95,6 +96,9 @@ export default function ComparisonEditor({ id }: { id: string }) {
   const storeName = (sid: string) => c.stores.find((s) => s.id === sid)?.name || "";
   const labels = specLabels(c.items);
   const editing = c.items.find((i) => i.id === editItem);
+  const simple = c.mode === "simples";
+  const options = simple ? rankOptions(c) : [];
+  const top = options[0]?.best;
   const best = r.best;
   const bestIsCombo = r.bestOption === "combinacao" && r.combo;
   const maxTotal = Math.max(1, ...r.ranking.map((x) => x.total));
@@ -117,6 +121,17 @@ export default function ComparisonEditor({ id }: { id: string }) {
           <input className="title-input" value={c.title} onChange={(e) => up((x) => ({ ...x, title: e.target.value }))} aria-label="Título" />
         </div>
         <div className="actions">
+          <select
+            className="input status-select"
+            value={c.mode || "composto"}
+            onChange={(e) => up((x) => ({ ...x, mode: e.target.value as CompareMode }))}
+            aria-label="Tipo de comparativo"
+            title={modeInfo[c.mode || "composto"].text}
+          >
+            {(Object.keys(modeInfo) as CompareMode[]).map((m) => (
+              <option key={m} value={m}>{modeInfo[m].label}</option>
+            ))}
+          </select>
           <select
             className="input status-select"
             value={c.status}
@@ -180,7 +195,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
       <div className="cmp-layout no-print">
         <div className="card" style={{ overflow: "hidden" }}>
           <div className="legend">
-            <span><i style={{ background: "var(--amber)" }} />Menor preço do item</span>
+            <span><i style={{ background: "var(--amber)" }} />{simple ? "Opção mais barata" : "Menor preço do item"}</span>
             <span><i style={{ background: "var(--bad)" }} />Maior preço</span>
             <span><i style={{ background: "var(--line-2)" }} />Vazio = sem cotação</span>
             <span className="hint">Enter ↓ desce para a próxima linha</span>
@@ -190,10 +205,10 @@ export default function ComparisonEditor({ id }: { id: string }) {
               <thead>
                 <tr>
                   <th className="sticky">Item</th>
-                  <th style={{ textAlign: "right" }}>Qtd</th>
+                  {!simple && <th style={{ textAlign: "right" }}>Qtd</th>}
                   {c.stores.map((s) => {
                     const st = r.byStore[s.id];
-                    const isBest = best?.storeId === s.id && !bestIsCombo;
+                    const isBest = simple ? top?.storeId === s.id : best?.storeId === s.id && !bestIsCombo;
                     return (
                       <th key={s.id} className="store">
                         <div className="store-head">
@@ -203,7 +218,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
                               {isBest && <span className="badge">Melhor</span>}
                             </div>
                             <div className="store-sub">
-                              {st.quoted === 0 ? "Sem preços ainda" : st.missing ? `${st.missing} item(ns) sem cotação` : "Cotação completa"}
+                              {st.quoted === 0 ? "Sem preços ainda" : simple ? `${st.quoted} ${st.quoted > 1 ? "opções" : "opção"}` : st.missing ? `${st.missing} item(ns) sem cotação` : "Cotação completa"}
                             </div>
                           </div>
                           <button className="icon-btn" onClick={() => setEditStore(s.id)} aria-label={`Editar ${s.name}`}>
@@ -218,6 +233,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
               <tbody>
                 {c.items.map((it, row) => {
                   const stat = r.itemStats[it.id];
+                  const opt = options.find((o) => o.best.itemId === it.id);
                   return (
                     <tr key={it.id}>
                       <td className="sticky item-cell edit">
@@ -236,26 +252,45 @@ export default function ComparisonEditor({ id }: { id: string }) {
                           </button>
                         </div>
                       </td>
-                      <td className="edit">
-                        <NumInput
-                          className="cell-in qty"
-                          money={false}
-                          value={it.qty}
-                          onChange={(v) => setItem(it.id, { qty: v ?? 0 })}
-                          data-nav={`${row}:qty`}
-                          onKeyDown={(e) => onKey(e, row, "qty")}
-                          aria-label="Quantidade"
-                        />
-                      </td>
+                      {!simple && (
+                        <td className="edit">
+                          <NumInput
+                            className="cell-in qty"
+                            money={false}
+                            value={it.qty}
+                            onChange={(v) => setItem(it.id, { qty: v ?? 0 })}
+                            data-nav={`${row}:qty`}
+                            onKeyDown={(e) => onKey(e, row, "qty")}
+                            aria-label="Quantidade"
+                          />
+                        </td>
+                      )}
                       {c.stores.map((s) => {
                         const p = it.prices[s.id];
                         const has = p != null;
-                        const cls =
-                          has && stat.count > 1 && p === stat.min
-                            ? "best"
-                            : has && stat.count > 1 && p === stat.max && stat.max !== stat.min
-                              ? "worst"
-                              : "";
+                        // no simples, o frete da loja entra na conta de cada opção
+                        const value = has ? p + (simple ? s.frete || 0 : 0) : 0;
+                        const min = simple ? opt?.best.total : stat.min;
+                        const max = simple ? opt?.max : stat.max;
+                        const isTop = simple && top?.itemId === it.id && top.storeId === s.id;
+                        const cls = !has
+                          ? ""
+                          : isTop
+                            ? "cheapest"
+                            : stat.count > 1 && value === min
+                              ? "best"
+                              : stat.count > 1 && value === max
+                                ? "worst"
+                                : "";
+                        const note = !has
+                          ? "sem cotação"
+                          : !simple
+                            ? "= " + num(p * (it.qty || 0))
+                            : s.frete
+                              ? "com frete " + num(value)
+                              : isTop
+                                ? "mais barato"
+                                : "\u00a0";
                         return (
                           <td key={s.id} className={"price-cell " + cls}>
                             <NumInput
@@ -267,7 +302,7 @@ export default function ComparisonEditor({ id }: { id: string }) {
                               onKeyDown={(e) => onKey(e, row, s.id)}
                               aria-label={`Preço em ${s.name}`}
                             />
-                            <span className="sub">{has ? "= " + num(p * (it.qty || 0)) : "sem cotação"}</span>
+                            <span className="sub">{note}</span>
                           </td>
                         );
                       })}
@@ -276,34 +311,38 @@ export default function ComparisonEditor({ id }: { id: string }) {
                 })}
               </tbody>
               <tfoot>
-                <tr>
-                  <td className="sticky lbl">Subtotal</td>
-                  <td />
-                  {c.stores.map((s) => (
-                    <td key={s.id} className="num">{num(r.byStore[s.id].subtotal)}</td>
-                  ))}
-                </tr>
+                {!simple && (
+                  <tr>
+                    <td className="sticky lbl">Subtotal</td>
+                    <td />
+                    {c.stores.map((s) => (
+                      <td key={s.id} className="num">{num(r.byStore[s.id].subtotal)}</td>
+                    ))}
+                  </tr>
+                )}
                 <tr>
                   <td className="sticky lbl">Frete</td>
-                  <td />
+                  {!simple && <td />}
                   {c.stores.map((s) => (
                     <td key={s.id}>
                       <NumInput className="frete-in" value={s.frete} onChange={(v) => setStore(s.id, { frete: v ?? 0 })} aria-label={`Frete ${s.name}`} />
                     </td>
                   ))}
                 </tr>
-                <tr className="total">
-                  <td className="sticky lbl">Total</td>
-                  <td />
-                  {c.stores.map((s) => (
-                    <td key={s.id} className={"num " + (best?.storeId === s.id && !bestIsCombo ? "win" : "")}>
-                      {r.byStore[s.id].quoted ? num(r.byStore[s.id].total) : "—"}
-                    </td>
-                  ))}
-                </tr>
+                {!simple && (
+                  <tr className="total">
+                    <td className="sticky lbl">Total</td>
+                    <td />
+                    {c.stores.map((s) => (
+                      <td key={s.id} className={"num " + (best?.storeId === s.id && !bestIsCombo ? "win" : "")}>
+                        {r.byStore[s.id].quoted ? num(r.byStore[s.id].total) : "—"}
+                      </td>
+                    ))}
+                  </tr>
+                )}
                 <tr>
                   <td className="sticky lbl">Prazo / pagamento</td>
-                  <td />
+                  {!simple && <td />}
                   {c.stores.map((s) => (
                     <td key={s.id} className="txt">
                       <button className="link" style={{ fontWeight: 600, color: s.prazo || s.pagamento ? "var(--muted)" : "var(--dim)" }} onClick={() => setEditStore(s.id)}>
@@ -331,76 +370,82 @@ export default function ComparisonEditor({ id }: { id: string }) {
         </div>
 
         <div className="summary">
-          <div className="win-card">
-            <div className="lbl">{bestIsCombo ? "Melhor opção: dividir a compra" : "Melhor loja única"}</div>
-            {best ? (
-              <>
-                <div className="big num">{brl(bestIsCombo ? r.combo!.total : best.total)}</div>
-                <div className="who">
-                  {bestIsCombo
-                    ? r.combo!.stores.map((p) => storeName(p.storeId)).join(" + ")
-                    : storeName(best.storeId) + (best.missing ? ` (faltam ${best.missing} itens)` : "")}
-                </div>
-                <div className="save">
-                  {r.worst && r.savings > 0 ? (
-                    <>Economia de <b className="num">{brl(r.savings)}</b> em relação à opção mais cara ({storeName(r.worst.storeId)}).</>
-                  ) : (
-                    "Preencha os preços de mais lojas para ver a economia."
+          {simple ? (
+            <SimpleSummary c={c} />
+          ) : (
+            <>
+              <div className="win-card">
+                <div className="lbl">{bestIsCombo ? "Melhor opção: dividir a compra" : "Melhor loja única"}</div>
+                {best ? (
+                  <>
+                    <div className="big num">{brl(bestIsCombo ? r.combo!.total : best.total)}</div>
+                    <div className="who">
+                      {bestIsCombo
+                        ? r.combo!.stores.map((p) => storeName(p.storeId)).join(" + ")
+                        : storeName(best.storeId) + (best.missing ? ` (faltam ${best.missing} itens)` : "")}
+                    </div>
+                    <div className="save">
+                      {r.worst && r.savings > 0 ? (
+                        <>Economia de <b className="num">{brl(r.savings)}</b> em relação à opção mais cara ({storeName(r.worst.storeId)}).</>
+                      ) : (
+                        "Preencha os preços de mais lojas para ver a economia."
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="save" style={{ borderTop: 0, marginTop: 8, paddingTop: 0 }}>Preencha os preços na planilha para ver o resultado.</div>
+                )}
+              </div>
+
+              {r.combo && (
+                <div className="card mini">
+                  <div className="lbl">{bestIsCombo ? "Plano de compra" : "Se dividir a compra entre lojas"}</div>
+                  <div className="big num">{brl(r.combo.total)}</div>
+                  <div className="s">
+                    {r.combo.stores.length === 1
+                      ? "Considerando os fretes, comprar tudo numa loja só é o melhor caminho."
+                      : best && !bestIsCombo
+                        ? "Dividir não compensa por causa dos fretes."
+                        : `Já com os fretes de ${r.combo.stores.length} lojas.`}
+                  </div>
+                  {r.combo.stores.length > 1 && (
+                    <div className="plan">
+                      {r.combo.stores.map((p) => (
+                        <div key={p.storeId} className="plan-row">
+                          <div className="h">
+                            <span>{storeName(p.storeId)}</span>
+                            <span className="num">{brl(p.subtotal + p.frete)}</span>
+                          </div>
+                          <div className="d">
+                            {p.itemIds.map((iid) => c.items.find((i) => i.id === iid)?.name || "item").join(", ")}
+                            {p.frete ? ` · frete ${brl(p.frete)}` : ""}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
-              </>
-            ) : (
-              <div className="save" style={{ borderTop: 0, marginTop: 8, paddingTop: 0 }}>Preencha os preços na planilha para ver o resultado.</div>
-            )}
-          </div>
+              )}
 
-          {r.combo && (
-            <div className="card mini">
-              <div className="lbl">{bestIsCombo ? "Plano de compra" : "Se dividir a compra entre lojas"}</div>
-              <div className="big num">{brl(r.combo.total)}</div>
-              <div className="s">
-                {r.combo.stores.length === 1
-                  ? "Considerando os fretes, comprar tudo numa loja só é o melhor caminho."
-                  : best && !bestIsCombo
-                    ? "Dividir não compensa por causa dos fretes."
-                    : `Já com os fretes de ${r.combo.stores.length} lojas.`}
-              </div>
-              {r.combo.stores.length > 1 && (
-                <div className="plan">
-                  {r.combo.stores.map((p) => (
-                    <div key={p.storeId} className="plan-row">
-                      <div className="h">
-                        <span>{storeName(p.storeId)}</span>
-                        <span className="num">{brl(p.subtotal + p.frete)}</span>
+              <div className="card">
+                <div className="card-head"><h2>Total por loja</h2></div>
+                <div className="bars">
+                  {r.ranking.length === 0 && <div className="dim small">Sem preços ainda.</div>}
+                  {r.ranking.map((x) => (
+                    <div key={x.storeId} className={"bar " + (x.storeId === best?.storeId ? "best" : "")}>
+                      <div className="top-l">
+                        <span className="ellipsis">{storeName(x.storeId)}{x.missing ? ` (−${x.missing})` : ""}</span>
+                        <span className="num">{brl(x.total)}</span>
                       </div>
-                      <div className="d">
-                        {p.itemIds.map((iid) => c.items.find((i) => i.id === iid)?.name || "item").join(", ")}
-                        {p.frete ? ` · frete ${brl(p.frete)}` : ""}
+                      <div className="track">
+                        <div className="fill" style={{ width: `${((x.total / maxTotal) * 100).toFixed(1)}%` }} />
                       </div>
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
+              </div>
+            </>
           )}
-
-          <div className="card">
-            <div className="card-head"><h2>Total por loja</h2></div>
-            <div className="bars">
-              {r.ranking.length === 0 && <div className="dim small">Sem preços ainda.</div>}
-              {r.ranking.map((x) => (
-                <div key={x.storeId} className={"bar " + (x.storeId === best?.storeId ? "best" : "")}>
-                  <div className="top-l">
-                    <span className="ellipsis">{storeName(x.storeId)}{x.missing ? ` (−${x.missing})` : ""}</span>
-                    <span className="num">{brl(x.total)}</span>
-                  </div>
-                  <div className="track">
-                    <div className="fill" style={{ width: `${((x.total / maxTotal) * 100).toFixed(1)}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
 
           <div className="card pad">
             <Field label="Categoria">
@@ -451,6 +496,61 @@ export default function ComparisonEditor({ id }: { id: string }) {
         />
       )}
       {addStore && <AddStoreModal c={c} onAdd={(s) => up((x) => ({ ...x, stores: [...x.stores, s] }))} onClose={() => setAddStore(false)} />}
+    </>
+  );
+}
+
+/* ---------- Resultado do comparativo simples ---------- */
+function SimpleSummary({ c }: { c: Comparison }) {
+  const rows = rankOptions(c);
+  const labels = specLabels(c.items);
+  const item = (id: string) => c.items.find((i) => i.id === id);
+  const store = (id: string) => c.stores.find((s) => s.id === id)?.name || "";
+  const [first, second] = rows;
+  const max = rows[rows.length - 1]?.best.total || 1;
+  return (
+    <>
+      <div className="win-card">
+        <div className="lbl">Opção mais barata</div>
+        {first ? (
+          <>
+            <div className="big num">{brl(first.best.total)}</div>
+            <div className="who">{item(first.best.itemId)?.name || "Sem nome"} · {store(first.best.storeId)}</div>
+            {second && (
+              <div className="save">
+                <b className="num">{brl(second.best.total - first.best.total)}</b> a menos que a 2ª opção ({item(second.best.itemId)?.name || "Sem nome"}).
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="save" style={{ borderTop: 0, marginTop: 8, paddingTop: 0 }}>Preencha os preços na planilha para ver o resultado.</div>
+        )}
+      </div>
+      <div className="card">
+        <div className="card-head"><h2>Do mais barato ao mais caro</h2></div>
+        <div className="bars">
+          {!rows.length && <div className="dim small">Sem preços ainda.</div>}
+          {rows.map(({ best }, i) => {
+            const it = item(best.itemId);
+            const specs = sortSpecs(it?.specs || [], labels).map(specText).join(" · ");
+            return (
+              <div key={best.itemId} className={"bar " + (i === 0 ? "best" : "")}>
+                <div className="top-l">
+                  <span>{it?.name || "Sem nome"}</span>
+                  <span className="num">{brl(best.total)}</span>
+                </div>
+                <div className="opt-sub">
+                  {store(best.storeId)}{best.frete ? " · com frete" : ""}
+                  {specs && <><br />{specs}</>}
+                </div>
+                <div className="track">
+                  <div className="fill" style={{ width: `${((best.total / max) * 100).toFixed(1)}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </>
   );
 }
@@ -728,6 +828,8 @@ function PrintComparison({ c }: { c: Comparison }) {
   const r = analyze(c);
   const labels = specLabels(c.items);
   const storeName = (sid: string) => c.stores.find((s) => s.id === sid)?.name || "";
+  const simple = c.mode === "simples";
+  const options = simple ? rankOptions(c) : [];
   const bestIsCombo = r.bestOption === "combinacao" && r.combo;
   return (
     <div className="print-only">
@@ -750,7 +852,7 @@ function PrintComparison({ c }: { c: Comparison }) {
           <thead>
             <tr>
               <th>Item</th>
-              <th className="r">Qtd</th>
+              {!simple && <th className="r">Qtd</th>}
               {c.stores.map((s) => (
                 <th key={s.id} className="r">{s.name}</th>
               ))}
@@ -759,6 +861,7 @@ function PrintComparison({ c }: { c: Comparison }) {
           <tbody>
             {c.items.map((it) => {
               const st = r.itemStats[it.id];
+              const opt = options.find((o) => o.best.itemId === it.id);
               return (
                 <tr key={it.id}>
                   <td>
@@ -768,11 +871,11 @@ function PrintComparison({ c }: { c: Comparison }) {
                     ))}
                     <div className="kind">{it.unit}</div>
                   </td>
-                  <td className="r">{qty(it.qty)}</td>
+                  {!simple && <td className="r">{qty(it.qty)}</td>}
                   {c.stores.map((s) => {
                     const p = it.prices[s.id];
                     return (
-                      <td key={s.id} className={"r " + (p != null && st.count > 1 && p === st.min ? "bestc" : "")}>
+                      <td key={s.id} className={"r " + (p != null && (simple ? opt === options[0] && opt?.best.storeId === s.id : st.count > 1 && p === st.min) ? "bestc" : "")}>
                         {p == null ? "—" : num(p)}
                       </td>
                     );
@@ -788,10 +891,10 @@ function PrintComparison({ c }: { c: Comparison }) {
                 ["Prazo", (s: CompareStore) => s.prazo || "—"],
                 ["Pagamento", (s: CompareStore) => s.pagamento || "—"],
               ] as const
-            ).map(([label, fn]) => (
+            ).filter(([label]) => !simple || (label !== "Subtotal" && label !== "Total")).map(([label, fn]) => (
               <tr key={label}>
                 <td><b>{label}</b></td>
-                <td />
+                {!simple && <td />}
                 {c.stores.map((s) => (
                   <td key={s.id} className={"r " + (label === "Total" && r.best?.storeId === s.id && !bestIsCombo ? "winc" : "")}>{fn(s)}</td>
                 ))}
@@ -803,7 +906,13 @@ function PrintComparison({ c }: { c: Comparison }) {
           <div>
             <div className="k">Resultado</div>
             <div className="v">
-              {r.best ? (
+              {simple && options.length > 0 ? (
+                options.map(({ best }, i) => (
+                  <div key={best.itemId} style={i === 0 ? { fontWeight: 800 } : undefined}>
+                    {i + 1}º {c.items.find((x) => x.id === best.itemId)?.name} — {brl(best.total)} ({storeName(best.storeId)}{best.frete ? ", com frete" : ""})
+                  </div>
+                ))
+              ) : r.best ? (
                 bestIsCombo ? (
                   <>
                     <b>Melhor opção: dividir a compra — {brl(r.combo!.total)}</b>
@@ -819,7 +928,7 @@ function PrintComparison({ c }: { c: Comparison }) {
               ) : (
                 "Sem preços preenchidos."
               )}
-              {r.savings > 0 && (
+              {!simple && r.savings > 0 && (
                 <>
                   <br />
                   Economia de {brl(r.savings)} em relação à opção mais cara.
@@ -835,7 +944,7 @@ function PrintComparison({ c }: { c: Comparison }) {
           )}
         </div>
         <div className="doc-foot">
-          <span>Menores preços por item destacados em amarelo.</span>
+          <span>{simple ? "Opção mais barata destacada em amarelo." : "Menores preços por item destacados em amarelo."}</span>
           <span><Trophy size={12} /> Orça+</span>
         </div>
       </div>

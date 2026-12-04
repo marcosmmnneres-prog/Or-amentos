@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ChartColumn, FileText, LayoutTemplate, Plus, Sparkles } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { analyze } from "@/lib/compare";
+import { headline } from "@/lib/compare";
 import { quoteTotals, quoteValidity } from "@/lib/quote";
 import { brl, fmtRelative, quoteCode } from "@/lib/format";
 import { NewDialog } from "@/components/NewDialog";
@@ -27,9 +27,9 @@ export default function Dashboard() {
     const m = monthStart.getTime();
     let savings = 0;
     let savingsMonth = 0;
-    const compInfo = new Map<string, ReturnType<typeof analyze>>();
+    const compInfo = new Map<string, ReturnType<typeof headline>>();
     comparisons.forEach((c) => {
-      const r = analyze(c);
+      const r = headline(c);
       compInfo.set(c.id, r);
       savings += r.savings;
       if (c.updatedAt >= m) savingsMonth += r.savings;
@@ -147,7 +147,7 @@ export default function Dashboard() {
                   <div className="s">Comparativo · {r.c.stores.length} lojas · {r.c.items.length} itens · {fmtRelative(r.at)}</div>
                 </div>
                 <div className="r">
-                  <div className="num">{brl(bestValue(stats.compInfo.get(r.c.id)))}</div>
+                  <div className="num">{brl(stats.compInfo.get(r.c.id)?.value)}</div>
                   <CompareChip s={r.c.status} />
                 </div>
               </Link>
@@ -210,9 +210,4 @@ export default function Dashboard() {
       {dlg && <NewDialog kind={dlg} onClose={() => setDlg(null)} />}
     </>
   );
-}
-
-function bestValue(r?: ReturnType<typeof analyze>) {
-  if (!r || !r.best) return null;
-  return r.bestOption === "combinacao" && r.combo ? r.combo.total : r.best.total;
 }
